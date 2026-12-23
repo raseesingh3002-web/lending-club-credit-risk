@@ -1,0 +1,14 @@
+# Raw and cleaned data (too large for GitHub)
+Data/
+*.csv
+*.csv.gz
+
+# Python environment
+lending-club-env/
+
+# Files Jupyter and Python create on their own
+.ipynb_checkpoints/
+__pycache__/
+
+# Passwords
+.env
