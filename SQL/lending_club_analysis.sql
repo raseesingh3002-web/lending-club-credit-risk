@@ -125,4 +125,61 @@ ORDER BY total_loss DESC;
 
 
 -- --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+-- Q6: In each grade, which 3 states have the highest default rate?
+-- (only states with at least 100 matured loans in that grade)
+WITH grade_state AS (
+SELECT grade,
+addr_state,
+COUNT(*) AS number_of_loans,
+ROUND(AVG(defaulted)*100,2) AS default_rate,
+DENSE_RANK() OVER(PARTITION BY grade ORDER BY AVG(defaulted) DESC) AS Rank_inside
+FROM matured_loan
+GROUP BY grade, addr_state
+HAVING COUNT(*) >= 100
+)
+SELECT grade,
+addr_state,
+number_of_loans,
+default_rate,
+Rank_inside
+FROM grade_state
+WHERE Rank_inside <= 3
+ORDER BY grade, Rank_inside;
 
+-- Result: Mississippi (MS) is in the top 3 for three grades: B (15.44%), C (22.04%) and E (34.71%).
+-- In each of them, its default rate is above the grade average (see Q1),
+-- so borrowers with the same grade failed more often there.
+-- B and C are still profitable overall (see Q3), so the lender should not stop lending in Mississippi.
+-- It should check these borrowers more carefully, especially in grade E, where the profit is thin.
+-- Some groups are small (for example, NE in grade A has 149 loans), so treat this as a warning sign, not proof.
+
+-- ------------------------------------------------------------
+
+-- Q7: In each grade, did loans get riskier from one year to the next?
+-- (only 36-month matured loans, so every year is compared on the same type of loan)
+WITH riskier_loan AS (
+SELECT grade,
+issue_year,
+COUNT(*) AS number_of_loans,
+ROUND(AVG(defaulted)*100,2) AS default_rate_this_year
+FROM matured_loan
+WHERE term = 36
+GROUP BY grade, issue_year
+)
+SELECT grade,
+issue_year,
+number_of_loans,
+default_rate_this_year,
+LAG(default_rate_this_year) OVER(PARTITION BY grade ORDER BY issue_year) AS default_rate_last_year,
+ROUND(default_rate_this_year - LAG(default_rate_this_year) OVER(PARTITION BY grade ORDER BY issue_year),2) AS change_in_rate
+FROM riskier_loan
+ORDER BY grade, issue_year;
+
+-- Result: From 2013 to 2015, the default rate went up in every grade, two years in a row.
+-- The weaker the grade, the bigger the rise: A went from 4.56% to 5.42%, C from 15.30% to 19.44% and F from 26.81% to 42.40%. (G is left out here because it had only 15 loans in 2013.)
+-- Lending also grew fast: grade C went from 24,693 loans to 77,423.
+-- So the same grade meant more risk in 2015 than in 2013.
+-- The lender should check its grades every year, and raise the interest rate or tighten the rules when a grade gets riskier, starting with E and F.
+-- Note: 2007 to 2009 had few loans, so their big changes are not reliable.
+
+-- ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
