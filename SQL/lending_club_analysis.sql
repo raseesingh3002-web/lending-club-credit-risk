@@ -183,3 +183,26 @@ ORDER BY grade, issue_year;
 -- Note: 2007 to 2009 had few loans, so their big changes are not reliable.
 
 -- ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+-- Q8: What if the lender had not given the risky E loans, and lent the same money to grade B instead?
+WITH risky_e AS (
+SELECT SUM(loan_amnt) AS money_lent,
+SUM(net_gain) AS actual_gain
+FROM matured_loan
+WHERE grade='E' AND term=36 AND dti>=20),
+grade_b AS(
+SELECT SUM(net_gain)/SUM(loan_amnt) AS b_rate
+FROM matured_loan
+WHERE grade='B' AND term=36)
+SELECT ROUND(money_lent,2) AS money_lent_to_risky_e,
+ROUND(actual_gain,2) AS actual_gain,
+ROUND(money_lent*b_rate,2) AS gain_at_b_rate,
+ROUND(money_lent*b_rate-actual_gain,2) AS extra_gain
+FROM risky_e
+CROSS JOIN grade_b;
+
+-- Result: The lender gave $120.1 million to risky E loans and gained only $4.1 million.
+-- At grade B's gain rate , the same money would have gained $10.6 million, which is $6.5 million more.
+-- So the lender should limit E loans to borrowers with a dti ratio of 20 or more, or charge them a higher rate.
+-- Note: This assumes there were enough extra grade B borrowers of the same quality.
+-- It is before funding and running costs.
