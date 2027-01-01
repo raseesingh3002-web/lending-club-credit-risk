@@ -6,7 +6,10 @@
 
 ## Short answer
 
-**No, more risk did not always bring more profit.** On 3-year loans, grade B made the most, and grades E, F and G lost money after the lender's extra cost.
+**No, more risk did not always bring more profit.**
+
+- **3-year loans:** grade B makes the most profit, whereas grades E, F and G lost money after the lender's extra cost.
+- **5-year loans:** every grade except A made a profit, but after grade C the profit stays almost the same while more loans fail. So grade C is the best balance.
 
 Each cell shows the decision, the **profit on every \$100 after the extra cost**, and the default rate.
 
