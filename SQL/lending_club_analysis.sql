@@ -13,7 +13,7 @@ SELECT COUNT(*) FROM matured_loan;
 SELECT grade,
 COUNT(*) AS Number_of_loans,
 SUM(loan_amnt) AS Loan_money_given,
-ROUND((COUNT(*)/(SELECT COUNT(*) FROM matured_loan)),2)*100 AS loan_share_pct,
+ROUND((COUNT(*)/(SELECT COUNT(*) FROM matured_loan))*100,2) AS loan_share_pct,
 ROUND(AVG(loan_amnt),0) AS avg_loan_amount,
 ROUND(AVG(defaulted) * 100, 2) AS default_rate_pct
 FROM matured_loan
@@ -21,12 +21,12 @@ GROUP BY grade
 ORDER BY grade;
 
 -- Result : Grades A to C make up about 80% of matured loans. F and G are under 2%
--- but their average loan of A is smaller then G  
--- this means that when a grade G borrower stops playing, the lender can lose more money on that one loan. Grade G borrowers also fail to repay more often, so the lender should be careful about giving them big loans
+-- but the average loan of A is smaller than G  
+-- this means that when a grade G borrower stops paying, the lender can lose more money on that one loan. Grade G borrowers also fail to repay more often, so the lender should be careful about giving them big loans
 
 -- ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
--- Q2: Which Loan purpose have a higher default rate than the overall default rate?
+-- Q2: Which loan purposes have a higher default rate than the overall default rate?
 USE lending_club;
 
 WITH overall AS (
@@ -43,12 +43,12 @@ HAVING COUNT(*) >= 1000
    AND AVG(defaulted)*100 > (SELECT overall_average FROM overall)
 ORDER BY AVG(defaulted) DESC;
 
--- Result:Small buisness loans are the riskiest, with a 24.77% default rate against the overall 14.87%, so the lender should check these applications more strictly.
--- Debt consolidation is only slightly above average 15.65%, but it has by far the most loans 3,87,026 , so even a small improvement there can prevent many defaults.alter
+-- Result:Small business loans are the riskiest, with a 24.77% default rate against the overall 14.87%, so the lender should check these applications more strictly.
+-- Debt consolidation is only slightly above average 15.65%, but it has by far the most loans 387,026 , so even a small improvement there can prevent many defaults.alter
 
 -- ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
--- Q3: For each grade and loan term (36 or 60 months), how many loans failed, and how much did the lendeer gain on every $100 lent?
+-- Q3: For each grade and loan term (36 or 60 months), how many loans failed, and how much did the lender gain on every $100 lent?
 SELECT grade,
 term,
 COUNT(*) AS No_of_loans,
@@ -59,7 +59,7 @@ FROM matured_loan
 GROUP BY grade , term
 ORDER BY grade ,term;
 
--- Result: No grade lost money , but the lender was not rewarded for taking more risk. On 36 month loans, grade B gave the highest gain $8.83 per $100. From B to G, the default rate rose from 11.21% to 38.80%, while the gain fell to $1.94. 60- month loans show gigher gains, but they are older loans and the money is lent for longer, so the two terms should not be compared directly.
+-- Result: No grade lost money before the lender's extra cost , but the lender was not rewarded for taking more risk. On 36 month loans, grade B gave the highest gain $8.83 per $100. From B to G, the default rate rose from 11.21% to 38.80%, while the gain fell to $1.94. 60- month loans show higher gains, but they are older loans and the money is lent for longer, so the two terms should not be compared directly.
 
 -- On 36 months loans, how much gain per $100 is left in each grade if the lender's cost of money is $2, $4 or $6 per $100?
 
@@ -78,9 +78,9 @@ ROUND(gain -6,2) AS  left_at_cost_6
 FROM grade_gain
 ORDER BY grade;
 
--- Result: Grades A to D stay profitable even when the lender's cost of money is %6 per $100 and grade B keeps the most $2.83. Grade G loses maney even at $2. At $6, grades E, F and G all lose money, with E just below zero.
+-- Result: Grades A to D stay profitable even when the lender's cost of money is $6 per $100 and grade B keeps the most $2.83. Grade G loses money even at $2. At $6, grades E, F and G all lose money, with E just below zero.
 -- So the lender should be most careful with F and G, and watch E when money becomes expensive. 
--- the $2,$4 and $6 costs are assumed values, because the data has no funding cost.alter
+-- the $2,$4 and $6 costs are assumed values, because the data has no funding cost.
 
 
 -- ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -97,32 +97,34 @@ GROUP BY grade
 ORDER BY grade;
 
 -- Result: When a loan fails, the lender gets back only about 11% of the unpaid money and this is almost the same in every grade. So about $89 of every $100 is lost.
--- Grade C has the most failed loans and the biggest unpaid amount because it has many loans not because it is the riskiest grade. So it is better to choose borrowers carefully at the start then to deepend on recovery later.
+-- Grade C has the most failed loans and the biggest unpaid amount because it has many loans, not because it is the riskiest grade. So it is better to choose borrowers carefully at the start than to depend on recovery later.
 
 -- -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 -- Q5: If we add up the final losses grade by grade, from the biggest loss to the smallest, how many grades make up most of total loss?
-WITH grade_loss AS(
+WITH grade_loss AS (
 SELECT grade,
-ROUND(SUM(loan_amnt)-SUM(total_rec_prncp)-SUM(recoveries)+SUM(collection_recovery_fee),2) AS total_loss
-FROM matured_loan 
-WHERE defaulted=1
-GROUP BY grade)
-
+COUNT(*) AS number_of_loans,
+SUM(loss) AS total_loss
+FROM matured_loan
+GROUP BY grade
+)
 SELECT grade,
-total_loss,
+ROUND(total_loss,2) AS total_loss,
+ROUND(number_of_loans / SUM(number_of_loans) OVER() * 100,2) AS loan_share_pct,
+ROUND(total_loss / SUM(total_loss) OVER() * 100,2) AS loss_share_pct,
 ROUND(SUM(total_loss) OVER(ORDER BY total_loss DESC ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW),2) AS running_total,
-ROUND(((SUM(total_loss) OVER(ORDER BY total_loss DESC ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW))/(SUM(total_loss) OVER()))*100,2) AS running_pct
+ROUND(SUM(total_loss) OVER(ORDER BY total_loss DESC ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) / SUM(total_loss) OVER() * 100,2) AS running_pct
 FROM grade_loss
-ORDER BY total_loss DESC;
+ORDER BY grade_loss.total_loss DESC;
 
-
--- Result: Grades C,D and B together make up 74% of the total loss.
--- F and G are the riskiest grades, but they cause only 7% of it.
--- C,D and B lost the most because they have many more loans, not because they are the riskiest. 
--- These grades are still profitable , so the lender should not stop lending to them.alter
--- It should check these borrowers more carefully, because a small imporvement here saves the most. 
-
+-- Result: Grades C, D and B together make up 74% of the total loss.
+-- But the reason is different for each grade.
+-- B has a big loss mainly because it has the most loans: 32.56% of loans, but only 21.35% of the loss.
+-- D has a big loss because its loans are riskier: only 12.88% of loans, but 21.76% of the loss.
+-- F and G are the riskiest grades, but they cause only about 7% of the loss, because they have few loans.
+-- B, C and D still made money before the lender's extra costs (see Q3), so the lender should not stop lending to them.
+-- It should check grade D borrowers more carefully, because a small improvement there can save a lot.
 
 -- --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 -- Q6: In each grade, which 3 states have the highest default rate?
@@ -203,6 +205,64 @@ CROSS JOIN grade_b;
 
 -- Result: The lender gave $120.1 million to risky E loans and gained only $4.1 million.
 -- At grade B's gain rate , the same money would have gained $10.6 million, which is $6.5 million more.
--- So the lender should limit E loans to borrowers with a dti ratio of 20 or more, or charge them a higher rate.
+-- So the lender should give fewer E loans to borrowers with a debt-to-income (DTI) ratio of 20 or more, or charge them a higher rate.
 -- Note: This assumes there were enough extra grade B borrowers of the same quality.
 -- It is before funding and running costs.
+
+-- ---------------------------------------------------------------------------------------------------------------------------------------------
+
+-- Q9:After the lender's extra cost, how much does each grade make on every $100, for each loan term?
+-- I have assumed extra cost $6 per $100 for 3-year loans and $10 for 5-year loans, which is $2 a year
+
+DROP TABLE IF EXISTS extra_cost;
+
+CREATE TABLE extra_cost(
+term INT PRIMARY KEY,
+cost_per_100 DECIMAL(5,2)
+);
+
+INSERT INTO extra_cost(term,cost_per_100)
+VALUES (36,6),(60,10);
+
+SELECT * FROM extra_cost;
+
+WITH grade_gain AS (
+SELECT grade,
+term,
+SUM(net_gain)/SUM(loan_amnt)*100 AS gain
+FROM matured_loan
+GROUP BY grade, term
+)
+SELECT t1.grade,
+t1.term,
+ROUND(t1.gain,2) AS gain,
+t2.cost_per_100,
+ROUND(t1.gain-t2.cost_per_100,2) AS gain_after_cost
+FROM grade_gain AS t1
+JOIN extra_cost AS t2
+ON t1.term=t2.term
+ORDER BY t1.term, t1.grade;
+
+-- Result: what each grade makes on every $100 after the extra cost, and what the lender should do.
+-- (default rates are from Q3)
+--
+-- 3-YEAR LOANS (extra cost $6)
+-- A: Approve. Makes $1.13, default rate 5%
+-- B: Approve first. Makes $2.83, default rate 11%
+-- C: Approve. Makes $2.41, default rate 18%
+-- D: Approve with care. Makes $1.72, default rate 23%
+-- E: Approve only if DTI (debt-to-income ratio) is below 20. Overall loses $0.09, default rate 29%
+-- F: Refuse or charge more. Loses $1.61, default rate 33%
+-- G: Refuse or charge more. Loses $4.06, default rate 39%
+--
+-- 5-YEAR LOANS (extra cost $10)
+-- A: Charge more. Loses $0.62, default rate 8%
+-- B: Approve. Makes $4.06, default rate 16%
+-- C: Approve first. Makes $8.40, default rate 22%
+-- D: Approve with care. Makes $7.86, default rate 27%
+-- E: Approve with care. Makes $9.13, default rate 31%
+-- F: Lend less. Makes $8.15, default rate 36%
+-- G: Lend less. Makes $8.45, default rate 37%
+--
+-- Why C first and not E on 5-year loans? E makes only $0.73 more, but 31% of its loans fail, against 22% for C.
+-- Note: The $6 and $10 costs are assumed ($2 a year), because the dataset has no cost column.
