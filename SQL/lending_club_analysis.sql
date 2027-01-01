@@ -44,7 +44,7 @@ HAVING COUNT(*) >= 1000
 ORDER BY AVG(defaulted) DESC;
 
 -- Result:Small business loans are the riskiest, with a 24.77% default rate against the overall 14.87%, so the lender should check these applications more strictly.
--- Debt consolidation is only slightly above average 15.65%, but it has by far the most loans 387,026 , so even a small improvement there can prevent many defaults.alter
+-- Debt consolidation is only slightly above average 15.65%, but it has by far the most loans 387,026 , so even a small improvement there can prevent many defaults.
 
 -- ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
